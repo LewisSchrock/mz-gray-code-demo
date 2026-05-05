@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Majority-Zero Adaptive Gray Code — Interactive Walkthrough</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: #fafafa;
+    color: #333;
+    min-height: 100vh;
+  }
+
+  .header {
+    background: linear-gradient(135deg, #1a3c6e, #2a5298);
+    color: white;
+    padding: 24px 32px;
+    text-align: center;
+  }
+  .header h1 { font-size: 1.6em; margin-bottom: 6px; }
+  .header p { font-size: 0.95em; opacity: 0.85; max-width: 700px; margin: 0 auto; line-height: 1.5; }
+
+  .controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    padding: 20px;
+    background: white;
+    border-bottom: 1px solid #e0e0e0;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .controls button {
+    padding: 10px 24px;
+    font-size: 1em;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.15s;
+  }
+  .controls button:disabled { opacity: 0.3; cursor: default; }
+  .btn-step { background: #1a3c6e; color: white; }
+  .btn-step:hover:not(:disabled) { background: #2a5298; }
+  .btn-back { background: #e0e0e0; color: #555; }
+  .btn-back:hover:not(:disabled) { background: #ccc; }
+  .btn-reset { background: #f5f5f5; color: #999; font-size: 0.85em; padding: 8px 16px; }
+  .btn-reset:hover { background: #eee; color: #666; }
+  .btn-auto { background: #4CAF50; color: white; }
+  .btn-auto:hover:not(:disabled) { background: #43A047; }
+  .btn-auto.playing { background: #F44336; }
+  .btn-auto.playing:hover { background: #E53935; }
+  .step-label {
+    font-size: 1.1em;
+    font-weight: 700;
+    color: #1a3c6e;
+    min-width: 120px;
+    text-align: center;
+  }
+  .speed-control { display: flex; align-items: center; gap: 6px; font-size: 0.85em; color: #888; }
+  .speed-control input { width: 80px; }
+
+  .main { display: flex; gap: 0; max-width: 1200px; margin: 0 auto; padding: 24px; }
+  .left-panel { flex: 1; min-width: 0; }
+  .right-panel { width: 280px; flex-shrink: 0; margin-left: 24px; }
+
+  /* Current word display */
+  .word-section { margin-bottom: 28px; }
+  .word-section h2 { font-size: 1.1em; color: #888; margin-bottom: 12px; font-weight: 600; }
+  .word-display {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+  }
+  .bit-cell {
+    width: 80px;
+    text-align: center;
+    transition: all 0.3s;
+  }
+  .bit-box {
+    width: 80px;
+    height: 80px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2em;
+    font-weight: 800;
+    transition: all 0.3s;
+    border: 3px solid transparent;
+  }
+  .bit-box.one { background: #1a3c6e; color: white; }
+  .bit-box.zero { background: #f0f0f0; color: #bbb; }
+  .bit-box.changed { border-color: #FF9800; box-shadow: 0 0 12px rgba(255,152,0,0.4); }
+  .bit-label { font-size: 0.75em; color: #aaa; margin-top: 4px; }
+  .topping-label { font-size: 0.8em; margin-top: 2px; font-weight: 600; }
+  .topping-label.active { color: #1a3c6e; }
+  .topping-label.inactive { color: #ccc; }
+
+  /* Ones count section */
+  .counter-section { margin-bottom: 28px; }
+  .counter-section h2 { font-size: 1.1em; color: #888; margin-bottom: 12px; font-weight: 600; }
+  .counter-display { display: flex; gap: 8px; justify-content: center; align-items: flex-end; height: 140px; }
+  .counter-col { width: 80px; text-align: center; }
+  .counter-bar-wrap {
+    width: 60px;
+    height: 110px;
+    margin: 0 auto;
+    background: #f5f5f5;
+    border-radius: 6px;
+    position: relative;
+    overflow: hidden;
+  }
+  .counter-bar {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    border-radius: 0 0 6px 6px;
+    transition: height 0.4s, background 0.4s;
+  }
+  .counter-value {
+    font-size: 1.3em;
+    font-weight: 800;
+    margin-top: 4px;
+    transition: color 0.3s;
+  }
+  .counter-rank {
+    font-size: 0.7em;
+    color: #aaa;
+    margin-top: 2px;
+  }
+  .counter-rank.first { color: #4CAF50; font-weight: 700; }
+
+  /* Priority & decision section */
+  .decision-section { margin-bottom: 20px; }
+  .decision-section h2 { font-size: 1.1em; color: #888; margin-bottom: 10px; font-weight: 600; }
+  .priority-order {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .priority-chip {
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 0.85em;
+    font-weight: 600;
+    border: 2px solid #ddd;
+    background: white;
+    transition: all 0.3s;
+  }
+  .priority-chip.tried-success {
+    background: #E8F5E9;
+    border-color: #4CAF50;
+    color: #2E7D32;
+  }
+  .priority-chip.tried-fail {
+    background: #FFEBEE;
+    border-color: #EF9A9A;
+    color: #C62828;
+    text-decoration: line-through;
+  }
+  .priority-chip.untried { opacity: 0.4; }
+  .priority-arrow { color: #ccc; font-size: 0.8em; }
+
+  .decision-log {
+    background: #f9f9f9;
+    border-radius: 10px;
+    padding: 14px 18px;
+    font-size: 0.9em;
+    line-height: 1.8;
+    min-height: 60px;
+  }
+  .log-try { color: #888; }
+  .log-fail { color: #E57373; }
+  .log-success { color: #4CAF50; font-weight: 600; }
+
+  /* History sidebar */
+  .history-section h2 {
+    font-size: 1em;
+    color: #888;
+    margin-bottom: 10px;
+    font-weight: 600;
+    position: sticky;
+    top: 80px;
+    background: #fafafa;
+    padding: 4px 0;
+  }
+  .history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    max-height: 65vh;
+    overflow-y: auto;
+  }
+  .history-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    font-size: 0.85em;
+    transition: all 0.3s;
+  }
+  .history-item.current { background: #E3F2FD; font-weight: 700; }
+  .history-item.visited { color: #999; }
+  .history-item.future { color: #ddd; }
+  .history-num { width: 24px; text-align: right; font-size: 0.75em; color: #bbb; }
+  .history-bits span { display: inline-block; width: 14px; text-align: center; }
+  .history-bits span.one { color: #1a3c6e; font-weight: 700; }
+  .history-bits span.zero { color: #ccc; }
+  .history-changed { color: #FF9800; font-size: 0.75em; margin-left: 2px; }
+
+  /* Pizza display */
+  .pizza-section { margin-bottom: 24px; text-align: center; }
+  .pizza-svg { margin: 0 auto; display: block; }
+
+  .rule-box {
+    background: linear-gradient(135deg, #FFF8E1, #FFF3CD);
+    border: 2px solid #FFD54F;
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin-bottom: 24px;
+    font-size: 0.9em;
+    line-height: 1.6;
+    text-align: center;
+  }
+  .rule-box strong { color: #E65100; }
+
+  @media (max-width: 900px) {
+    .main { flex-direction: column; padding: 16px; }
+    .right-panel { width: 100%; margin-left: 0; margin-top: 20px; }
+    .bit-cell { width: 60px; }
+    .bit-box { width: 60px; height: 60px; font-size: 1.5em; }
+    .counter-col { width: 60px; }
+    .counter-bar-wrap { width: 44px; height: 80px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Majority-Zero Adaptive Gray Code</h1>
+  <p>Maintain a count of how many visited strings have had a 1 at each bit position. At each step, try flipping positions in order of ascending ones-count. Break ties by position index.</p>
+</div>
+
+<div class="controls">
+  <button class="btn-back" id="btnBack" onclick="stepBack()" disabled>← Back</button>
+  <div class="step-label" id="stepLabel">Step 0 / 16</div>
+  <button class="btn-step" id="btnNext" onclick="stepForward()">Next →</button>
+  <button class="btn-auto" id="btnAuto" onclick="toggleAuto()">▶ Play</button>
+  <div class="speed-control">
+    <label>Speed:</label>
+    <input type="range" id="speedSlider" min="200" max="2000" value="800" step="100">
+  </div>
+  <button class="btn-reset" onclick="reset()">Reset</button>
+</div>
+
+<div class="main">
+  <div class="left-panel">
+
+    <div class="rule-box">
+      <strong>The Pizza Menu Problem:</strong> 4 toppings, 16 possible combos.
+      Toggle one topping per step. Always toggle the topping that's appeared on the <strong>fewest</strong> pizzas so far.
+    </div>
+
+    <div class="pizza-section">
+      <svg class="pizza-svg" id="pizzaSvg" width="260" height="260" viewBox="0 0 260 260"></svg>
+    </div>
+
+    <div class="word-section">
+      <h2>Current Binary String</h2>
+      <div class="word-display" id="wordDisplay"></div>
+    </div>
+
+    <div class="counter-section">
+      <h2>Ones-Count (times each position has been 1)</h2>
+      <div class="counter-display" id="counterDisplay"></div>
+    </div>
+
+    <div class="decision-section">
+      <h2>Decision</h2>
+      <div class="priority-order" id="priorityOrder"></div>
+      <div class="decision-log" id="decisionLog"></div>
+    </div>
+
+  </div>
+
+  <div class="right-panel">
+    <div class="history-section">
+      <h2>All Pizzas Ordered (<span id="visitedCount">1</span>/16)</h2>
+      <div class="history-list" id="historyList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const N = 4;
+const TOTAL = 1 << N;
+const toppings = ['Pepperoni', 'Mushroom', 'Olive', 'Jalapeño'];
+const toppingShort = ['Pep', 'Mush', 'Olv', 'Jal'];
+const toppingColors = ['#D32F2F', '#8D6E63', '#558B2F', '#F9A825'];
+const toppingColorsLight = ['#FFCDD2', '#D7CCC8', '#C8E6C9', '#FFF9C4'];
+
+// Pre-compute the full trace
+function computeTrace() {
+  const visited = new Set();
+  let word = new Array(N).fill(0);
+  visited.add(word.join(''));
+  const onesCount = new Array(N).fill(0);
+
+  const trace = [{
+    step: 0,
+    word: [...word],
+    onesCount: [...onesCount],
+    priority: null,
+    candidates: [],
+    chosenPos: null,
+    prevWord: null,
+  }];
+
+  for (let step = 1; step < TOTAL; step++) {
+    const priority = [...Array(N).keys()].sort((a, b) =>
+      onesCount[a] - onesCount[b] || a - b
+    );
+
+    const candidates = [];
+    let found = false;
+
+    for (const i of priority) {
+      const candidate = [...word];
+      candidate[i] = 1 - candidate[i];
+      const key = candidate.join('');
+      const isNew = !visited.has(key);
+      candidates.push({ pos: i, candidate: [...candidate], isNew });
+
+      if (isNew) {
+        visited.add(key);
+        const prevWord = [...word];
+        word = candidate;
+        for (let j = 0; j < N; j++) onesCount[j] += word[j];
+        trace.push({
+          step,
+          word: [...word],
+          onesCount: [...onesCount],
+          priority: [...priority],
+          candidates: candidates,
+          chosenPos: i,
+          prevWord,
+        });
+        found = true;
+        break;
+      }
+    }
+    if (!found) break;
+  }
+  return trace;
+}
+
+const trace = computeTrace();
+let currentStep = 0;
+let autoPlaying = false;
+let autoTimer = null;
+
+function render() {
+  const t = trace[currentStep];
+  const prevWord = t.prevWord;
+
+  // Step label
+  document.getElementById('stepLabel').textContent =
+    `Step ${t.step} / ${TOTAL - 1}`;
+
+  // Buttons
+  document.getElementById('btnBack').disabled = currentStep === 0;
+  document.getElementById('btnNext').disabled = currentStep >= trace.length - 1;
+
+  // Pizza SVG
+  renderPizza(t.word, t.chosenPos);
+
+  // Word display
+  const wordDiv = document.getElementById('wordDisplay');
+  wordDiv.innerHTML = '';
+  for (let j = 0; j < N; j++) {
+    const changed = prevWord && prevWord[j] !== t.word[j];
+    const cell = document.createElement('div');
+    cell.className = 'bit-cell';
+    cell.innerHTML = `
+      <div class="bit-box ${t.word[j] ? 'one' : 'zero'} ${changed ? 'changed' : ''}">
+        ${t.word[j]}
+      </div>
+      <div class="bit-label">pos ${j}</div>
+      <div class="topping-label ${t.word[j] ? 'active' : 'inactive'}">${toppingShort[j]}</div>
+    `;
+    wordDiv.appendChild(cell);
+  }
+
+  // Counter display
+  const maxOnes = Math.max(...t.onesCount, 1);
+  const counterDiv = document.getElementById('counterDisplay');
+  counterDiv.innerHTML = '';
+
+  // Compute ranks for priority indicators
+  const sortedIndices = [...Array(N).keys()].sort((a, b) =>
+    t.onesCount[a] - t.onesCount[b] || a - b
+  );
+  const rankMap = {};
+  sortedIndices.forEach((idx, rank) => rankMap[idx] = rank);
+
+  for (let j = 0; j < N; j++) {
+    const h = (t.onesCount[j] / maxOnes) * 100;
+    const intensity = t.onesCount[j] / maxOnes;
+    // Green (low) to red (high)
+    const r = Math.round(30 + intensity * 180);
+    const g = Math.round(150 - intensity * 100);
+    const b = Math.round(50);
+    const barColor = `rgb(${r},${g},${b})`;
+
+    const col = document.createElement('div');
+    col.className = 'counter-col';
+    col.innerHTML = `
+      <div class="counter-bar-wrap">
+        <div class="counter-bar" style="height:${Math.max(h, 2)}%; background:${toppingColorsLight[j]}; border-top: 3px solid ${toppingColors[j]};"></div>
+      </div>
+      <div class="counter-value" style="color:${toppingColors[j]}">${t.onesCount[j]}</div>
+      <div class="counter-rank ${rankMap[j] === 0 ? 'first' : ''}">${rankMap[j] === 0 ? '★ lowest' : '#' + (rankMap[j]+1)}</div>
+    `;
+    counterDiv.appendChild(col);
+  }
+
+  // Priority order chips
+  const prioDiv = document.getElementById('priorityOrder');
+  prioDiv.innerHTML = '';
+  if (t.priority) {
+    for (let k = 0; k < t.priority.length; k++) {
+      if (k > 0) {
+        const arrow = document.createElement('span');
+        arrow.className = 'priority-arrow';
+        arrow.textContent = '→';
+        prioDiv.appendChild(arrow);
+      }
+      const idx = t.priority[k];
+      const chip = document.createElement('span');
+      chip.className = 'priority-chip';
+
+      // Was this position tried?
+      const triedEntry = t.candidates.find(c => c.pos === idx);
+      if (triedEntry) {
+        chip.className += triedEntry.isNew ? ' tried-success' : ' tried-fail';
+      } else {
+        chip.className += ' untried';
+      }
+      chip.textContent = toppingShort[idx];
+      chip.style.borderColor = toppingColors[idx];
+      prioDiv.appendChild(chip);
+    }
+  }
+
+  // Decision log
+  const logDiv = document.getElementById('decisionLog');
+  if (t.step === 0) {
+    logDiv.innerHTML = '<span style="color:#D4A017;font-weight:600;">Plain cheese — first order! All counters start at 0.</span>';
+  } else {
+    let html = '';
+    for (const c of t.candidates) {
+      const tp = toppings[c.pos];
+      const action = c.candidate[c.pos] === 1 ? 'Add' : 'Remove';
+      const combo = c.candidate.map((b,i) => b ? toppingShort[i] : '').filter(Boolean).join('+') || 'Plain';
+      if (c.isNew) {
+        html += `<div class="log-success">✓ ${action} <strong>${tp}</strong> → [${combo}] — new pizza!</div>`;
+      } else {
+        html += `<div class="log-fail">✗ ${action} <strong>${tp}</strong> → [${combo}] — already ordered</div>`;
+      }
+    }
+    logDiv.innerHTML = html;
+  }
+
+  // History
+  const historyDiv = document.getElementById('historyList');
+  historyDiv.innerHTML = '';
+  for (let s = 0; s < trace.length; s++) {
+    const item = document.createElement('div');
+    const st = trace[s];
+    item.className = 'history-item';
+    if (s === currentStep) item.className += ' current';
+    else if (s < currentStep) item.className += ' visited';
+    else item.className += ' future';
+
+    let bitsHtml = '';
+    for (let j = 0; j < N; j++) {
+      const changed = s > 0 && trace[s].word[j] !== trace[s-1].word[j];
+      bitsHtml += `<span class="${st.word[j] ? 'one' : 'zero'}">${st.word[j]}</span>`;
+      if (changed && s <= currentStep) bitsHtml += `<span class="history-changed">*</span>`;
+    }
+
+    const toppingList = st.word.map((b,i) => b ? toppingShort[i] : '').filter(Boolean).join('+') || 'Plain';
+
+    item.innerHTML = `
+      <span class="history-num">${st.step}</span>
+      <span class="history-bits">${bitsHtml}</span>
+      <span style="font-size:0.75em; color:#aaa; margin-left:4px;">${s <= currentStep ? toppingList : ''}</span>
+    `;
+    historyDiv.appendChild(item);
+  }
+  document.getElementById('visitedCount').textContent = currentStep + 1;
+
+  // Scroll current into view
+  const currentEl = historyDiv.querySelector('.current');
+  if (currentEl) currentEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+function renderPizza(word, chosenPos) {
+  const svg = document.getElementById('pizzaSvg');
+  const cx = 130, cy = 130, r = 90;
+
+  let html = '';
+  // Crust
+  html += `<circle cx="${cx}" cy="${cy}" r="${r+8}" fill="none" stroke="#C8A230" stroke-width="6"/>`;
+  // Base
+  html += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#FFECB3" stroke="#D4A017" stroke-width="3"/>`;
+  // Sauce spots
+  html += `<circle cx="${cx}" cy="${cy}" r="${r-10}" fill="none" stroke="#FFCC80" stroke-width="1" stroke-dasharray="8,6"/>`;
+
+  // Topping positions (quadrants)
+  const positions = [
+    [cx - 30, cy - 30], // Pepperoni top-left
+    [cx + 30, cy - 30], // Mushroom top-right
+    [cx - 30, cy + 30], // Olive bottom-left
+    [cx + 30, cy + 30], // Jalapeño bottom-right
+  ];
+
+  for (let j = 0; j < N; j++) {
+    const [tx, ty] = positions[j];
+    const isChanged = chosenPos === j;
+
+    if (word[j] === 1) {
+      // Highlight ring if this was the changed topping
+      if (isChanged) {
+        html += `<circle cx="${tx}" cy="${ty}" r="28" fill="none" stroke="#FF9800" stroke-width="4">
+          <animate attributeName="r" values="24;30;24" dur="1s" repeatCount="indefinite"/>
+        </circle>`;
+      }
+      html += `<circle cx="${tx}" cy="${ty}" r="22" fill="${toppingColors[j]}" stroke="#333" stroke-width="1.5"/>`;
+      html += `<text x="${tx}" y="${ty+1}" text-anchor="middle" dominant-baseline="middle" fill="white" font-size="10" font-weight="bold">${toppingShort[j]}</text>`;
+    } else {
+      if (isChanged) {
+        html += `<circle cx="${tx}" cy="${ty}" r="28" fill="none" stroke="#FF9800" stroke-width="4" stroke-dasharray="6,4">
+          <animate attributeName="r" values="24;30;24" dur="1s" repeatCount="indefinite"/>
+        </circle>`;
+      }
+      html += `<circle cx="${tx}" cy="${ty}" r="22" fill="none" stroke="#ddd" stroke-width="1.5" stroke-dasharray="4,3"/>`;
+      html += `<text x="${tx}" y="${ty+1}" text-anchor="middle" dominant-baseline="middle" fill="#ddd" font-size="9">${toppingShort[j]}</text>`;
+    }
+  }
+
+  svg.innerHTML = html;
+}
+
+function stepForward() {
+  if (currentStep < trace.length - 1) {
+    currentStep++;
+    render();
+  }
+}
+
+function stepBack() {
+  if (currentStep > 0) {
+    currentStep--;
+    render();
+  }
+}
+
+function reset() {
+  stopAuto();
+  currentStep = 0;
+  render();
+}
+
+function toggleAuto() {
+  if (autoPlaying) {
+    stopAuto();
+  } else {
+    startAuto();
+  }
+}
+
+function startAuto() {
+  autoPlaying = true;
+  const btn = document.getElementById('btnAuto');
+  btn.textContent = '⏸ Pause';
+  btn.classList.add('playing');
+  autoTick();
+}
+
+function stopAuto() {
+  autoPlaying = false;
+  const btn = document.getElementById('btnAuto');
+  btn.textContent = '▶ Play';
+  btn.classList.remove('playing');
+  if (autoTimer) clearTimeout(autoTimer);
+}
+
+function autoTick() {
+  if (!autoPlaying) return;
+  if (currentStep >= trace.length - 1) {
+    stopAuto();
+    return;
+  }
+  stepForward();
+  const speed = parseInt(document.getElementById('speedSlider').value);
+  autoTimer = setTimeout(autoTick, speed);
+}
+
+// Keyboard controls
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); stepForward(); }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); stepBack(); }
+  if (e.key === 'r') reset();
+});
+
+// Initial render
+render();
+</script>
+
+</body>
+</html>
